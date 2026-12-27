@@ -193,7 +193,7 @@ jobs:
             exit 0
           fi
           ok=0
-          for ref in main-kernel-build-2022 main-kernel-build-2023 main-kernel-build-2024 master; do
+          for ref in master-kernel-build-2022 main-kernel-build-2022 main-kernel-build-2023 main-kernel-build-2024 main master; do
             url="https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/${ref}/clang-${AOSP_CLANG_VERSION}.tar.gz"
             echo "Trying $url"
             if curl -fsSL --retry 2 --connect-timeout 20 --max-time 900 -o /tmp/aosp-clang.tar.gz "$url" \
@@ -416,8 +416,12 @@ jobs:
           DTB_NOTE="without dtb"
           if [ -d "$STOCK" ] && [ -f "$STOCK/vendor_boot.img" ]; then
             mkdir -p "$RUNNER_TEMP/unpack_vboot"
-            python3 "$UN" --vendor_boot "$STOCK/vendor_boot.img" --out "$RUNNER_TEMP/unpack_vboot" || true
-            DTB="$(find "$RUNNER_TEMP/unpack_vboot" -name '*.dtb' | head -n1)"
+            # unpack_bootimg.py takes every boot-family image through --boot_img
+            # (no --vendor_boot option; it detects the header version itself).
+            # For vendor_boot it extracts the dtb as a plain "dtb" file (no
+            # .dtb suffix) alongside "bootconfig".
+            python3 "$UN" --boot_img "$STOCK/vendor_boot.img" --out "$RUNNER_TEMP/unpack_vboot" || true
+            DTB="$(find "$RUNNER_TEMP/unpack_vboot" \( -name 'dtb' -o -name '*.dtb' \) | head -n1)"
             BC="$(find "$RUNNER_TEMP/unpack_vboot" -name 'bootconfig*' | head -n1)"
             if [ -n "$DTB" ]; then
               DTB_ARGS="--dtb $DTB"
@@ -494,7 +498,7 @@ jobs:
             echo "build date (UTC) : $(date -u '+%Y-%m-%d %H:%M:%S')"
             echo "kernel source   : $KERNEL_REPO"
             echo "branch          : $KERNEL_BRANCH"
-            echo "source commit   : $(git rev-parse HEAD~1) (upstream MiCode)"
+            echo "source commit   : $(git rev-parse --verify -q HEAD~1 || echo 'n/a') (upstream MiCode / in-repo history)"
             echo "ci fix commit   : $(git log -1 --format='%h %s')"
             echo "kernel release  : $RELEASE"
             echo "toolchain       : $USING_TOOLCHAIN"
